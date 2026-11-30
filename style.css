@@ -1,0 +1,352 @@
+/* 돈디의 기본 색상입니다. */
+:root {
+  --page-bg: #f7f4fc;
+  --card-bg: #ffffff;
+  --card-border: #e8e1ef;
+  --field-border: #b9adc7;
+  --field-bg: #fcfaff;
+  --table-header: #f4effa;
+  --text: #362d42;
+  --muted-text: #6c6178;
+  --purple: #73519b;
+  --button-purple: var(--purple);
+  --button-hover: #624286;
+  --expense: #b42318;
+  --income: #1756ad;
+}
+
+/* 테두리와 안쪽 여백까지 포함해서 너비를 계산합니다. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 680px;
+  margin: 48px auto;
+  padding: 0 16px;
+}
+
+/* 앱 이름과 카드 제목입니다. */
+h1 {
+  margin: 0 0 20px;
+  color: var(--purple);
+  font-size: 32px;
+}
+
+h2 {
+  margin: 0 0 20px;
+  font-size: 20px;
+}
+
+/* 입력, 요약, 목록을 흰색 카드로 표시합니다. */
+main > section {
+  padding: 24px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgb(65 45 85 / 7%);
+}
+
+/* 경고가 숨겨져 있을 때도 카드 사이의 기존 간격을 유지합니다. */
+main > section + section,
+#balance-warning + section {
+  margin-top: 20px;
+}
+
+/* 입력칸은 넓은 화면에서 두 열로 배치합니다. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 9px;
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+/* 보라색 추가 버튼입니다. */
+#add-button {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 20px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--button-purple);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+#add-button:hover {
+  background: var(--button-hover);
+}
+
+input:focus-visible,
+select:focus-visible,
+#add-button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+/* 요약 카드에서 총수입, 총지출, 잔액을 나란히 보여줍니다. */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.summary-grid dt {
+  color: var(--muted-text);
+  font-size: 14px;
+}
+
+.summary-grid dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* 잔액이 음수여서 hidden이 해제될 때만 경고 배너를 표시합니다. */
+#balance-warning:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 16px 18px;
+  border: 2px solid var(--expense);
+  border-left-width: 7px;
+  border-radius: 12px;
+  background: #fff1f0;
+  color: #8a1c13;
+  font-size: 18px;
+}
+
+/* 색상 외에도 경고를 알아볼 수 있도록 원형 느낌표를 표시합니다. */
+.warning-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--expense);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* 목록이 비었을 때의 안내 문구입니다. */
+#empty-message {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--muted-text);
+  text-align: center;
+}
+
+/* 표가 카드보다 넓어지면 표 안에서 가로로 이동합니다. */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+th,
+td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--card-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  background: var(--table-header);
+}
+
+/* 내용은 줄바꿈하고, 금액은 오른쪽에 정렬합니다. */
+td:nth-child(4) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.table-wrap th:nth-child(5),
+.table-wrap td:nth-child(5) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 지출은 빨간색, 수입은 파란색입니다. */
+.expense {
+  color: var(--expense);
+}
+
+.income {
+  color: var(--income);
+}
+
+/* 맨 오른쪽 삭제 열과 개별 휴지통 버튼입니다. */
+.table-wrap th:last-child,
+.table-wrap td:last-child {
+  width: 1%;
+  text-align: center;
+}
+
+.delete-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.delete-button:hover,
+.delete-button:focus-visible {
+  background: var(--table-header);
+}
+
+.delete-button:focus-visible {
+  outline: 2px solid var(--purple);
+}
+
+/* 전체 삭제 버튼은 내역 표 오른쪽 위에 표시합니다. */
+#clear-all-button {
+  display: block;
+  margin: 0 0 10px auto;
+  padding: 6px 12px;
+  min-height: 44px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--card-bg);
+  color: var(--expense);
+  font: inherit;
+  cursor: pointer;
+}
+
+#clear-all-button:hover,
+#clear-all-button:focus-visible {
+  background: var(--field-bg);
+}
+
+/* 휴대폰에서는 입력칸을 한 열로 놓고 요약 금액도 한 줄씩 표시합니다. */
+@media (max-width: 480px) {
+  main {
+    margin: 24px auto;
+    padding: 0 12px;
+  }
+
+  main > section {
+    padding: 18px;
+  }
+
+  .fields {
+    grid-template-columns: 1fr;
+  }
+
+  .fields input,
+  .fields select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .summary-grid > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .summary-grid dd {
+    margin: 0;
+    font-size: 18px;
+    text-align: right;
+  }
+
+  .table-wrap {
+    max-width: 100%;
+  }
+
+  .table-wrap table {
+    min-width: 440px;
+  }
+
+  th,
+  td {
+    padding: 10px 6px;
+  }
+}
+/* 표가 숨겨져 있으면 같은 목록 카드의 전체 삭제 버튼도 숨깁니다. */
+#table-wrap[hidden] ~ #clear-all-button {
+  display: none;
+}
+/* 앱 제목, 카드 제목, 입력 항목 이름, 내역 건수를 가운데 정렬합니다. */
+main {
+  text-align: center;
+}
+
+/* 입력한 내용과 선택 메뉴의 글자도 가운데에 표시합니다. */
+.fields input,
+.fields select {
+  text-align: center;
+}
+
+/* 날짜, 금액, 삭제 열을 포함해 표의 모든 칸을 가운데 정렬합니다. */
+#table-wrap th,
+#table-wrap td {
+  text-align: center;
+}
+
+/* 경고가 나타날 때 느낌표와 문구를 함께 가운데에 놓습니다. */
+#balance-warning:not([hidden]) {
+  justify-content: center;
+}
+
+/* 휴대폰에서도 '총수입 10,000원'처럼 항목과 금액을 가운데에 모읍니다. */
+@media (max-width: 480px) {
+  .summary-grid > div {
+    justify-content: center;
+  }
+
+  .summary-grid dd {
+    text-align: center;
+  }
+}
