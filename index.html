@@ -4,96 +4,102 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>돈디</title>
-
-  <!-- 기존 가계부 디자인을 사용합니다. -->
   <link rel="stylesheet" href="style.css">
-
-  <!-- Supabase를 먼저 불러온 뒤 돈디의 스크립트를 실행합니다. -->
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
-  <!-- 로그인 상태를 확인하는 동안 표시합니다. -->
   <main id="loading-screen">
     <h1>돈디</h1>
     <p role="status">로그인 상태를 확인하고 있어요.</p>
   </main>
 
-  <!-- 로그인 전에는 이메일과 비밀번호 입력 화면을 표시합니다. -->
   <main id="auth-screen" hidden>
     <h1>돈디</h1>
-
     <section>
       <h2>로그인 / 회원가입</h2>
-
       <form id="auth-form">
         <div class="fields">
           <label>이메일
             <input type="email" id="auth-email"
                    autocomplete="email" placeholder="name@example.com" required>
           </label>
-
           <label>비밀번호
             <input type="password" id="auth-password"
                    autocomplete="current-password" required>
           </label>
         </div>
-
-        <!-- 엔터를 누르면 첫 번째 버튼인 로그인으로 처리합니다. -->
         <p>
           <button type="submit" id="login-button" value="login">로그인</button>
           <button type="submit" id="signup-button" value="signup">회원가입</button>
         </p>
       </form>
-
-      <!-- 가입 안내나 로그인 오류를 이곳에 표시합니다. -->
       <p id="auth-message" role="status"></p>
     </section>
   </main>
 
-  <!-- 로그인한 사용자에게만 가계부 전체를 보여줍니다. -->
   <main id="ledger-screen" hidden>
     <h1>돈디</h1>
+
+    <!-- 조회할 달은 거래 입력 날짜와 별도로 선택합니다. -->
+    <label for="ledger-month">조회할 달</label>
+    <input type="month" id="ledger-month" required>
+
     <p><button type="button" id="logout-button">로그아웃</button></p>
     <p id="logout-message" role="status" hidden></p>
 
-    <!-- 첫 번째 카드: 수입과 지출 입력 -->
     <section>
       <h2>내역 입력</h2>
+
+      <form id="exchange-form" novalidate>
+        <fieldset>
+          <legend>해외 결제 금액 환산</legend>
+          <div class="fields">
+            <label>통화
+              <select id="currency">
+                <option value="USD">USD (미국 달러)</option>
+                <option value="JPY">JPY (일본 엔)</option>
+                <option value="EUR">EUR (유로)</option>
+              </select>
+            </label>
+            <label>해외 금액
+              <input id="foreign-amount" type="number" step="any"
+                     inputmode="decimal" placeholder="예: 12.50">
+            </label>
+          </div>
+          <button type="submit" id="apply-rate">환율 적용</button>
+          <small id="rate-info" role="status"></small>
+        </fieldset>
+      </form>
 
       <form id="transaction-form" novalidate>
         <div class="fields">
           <label>날짜
             <input type="date" id="date" required>
           </label>
-
           <label>구분
             <select id="type" required>
               <option value="expense">지출</option>
               <option value="income">수입</option>
             </select>
           </label>
-
           <label>카테고리
             <select id="category" required></select>
           </label>
-
           <label>내용
             <input type="text" id="description"
                    placeholder="예: 학생식당 점심" required>
           </label>
-
           <label>금액 (원)
             <input type="number" id="amount" min="1" step="1"
                    inputmode="numeric" placeholder="예: 4500" required>
           </label>
         </div>
-
         <button type="submit" id="add-button">추가</button>
       </form>
     </section>
 
-    <!-- 두 번째 카드: 총수입, 총지출, 잔액 -->
     <section aria-label="가계부 요약">
       <dl class="summary-grid">
         <div>
@@ -111,17 +117,24 @@
       </dl>
     </section>
 
-    <!-- 잔액이 음수일 때 두 카드 사이에 경고를 표시합니다. -->
     <p id="balance-warning" role="alert" hidden>
       <span class="warning-icon" aria-hidden="true">!</span>
       <strong>지출이 수입보다 많아요</strong>
     </p>
 
-    <!-- 세 번째 카드: 내역 목록, 건수, 전체 삭제 -->
+    <section aria-labelledby="expense-chart-title">
+      <h2 id="expense-chart-title">카테고리별 지출</h2>
+      <p id="expense-chart-note" role="status"></p>
+      <div id="expense-plot"
+           style="position: relative; height: 260px; max-width: 440px; margin: auto;"
+           hidden>
+        <canvas id="expense-chart" role="img" aria-label="카테고리별 지출"></canvas>
+      </div>
+    </section>
+
     <section>
       <h2>내역 목록</h2>
-      <p id="empty-message">아직 내역이 없어요</p>
-
+      <p id="empty-message">이 기간의 내역이 없어요.</p>
       <div class="table-wrap" id="table-wrap" hidden>
         <table aria-label="돈디 수입·지출 내역">
           <thead>
@@ -137,60 +150,304 @@
           <tbody id="transaction-list"></tbody>
         </table>
       </div>
-
       <p id="transaction-count">내역 총 0건 - 수입 0건, 지출 0건</p>
-      <button type="button" id="clear-all-button">전체 삭제</button>
+
+      <!-- 전체 지우기는 계정 전체에 내역이 있는지를 기준으로 표시합니다. -->
+      <div id="clear-all-wrap" hidden>
+        <button type="button" id="clear-all-button">전체 지우기</button>
+      </div>
     </section>
   </main>
-  <!-- 중앙 스크립트가 실행되지 않아도 시작 오류를 화면에 표시합니다. -->
-<script>
-  (() => {
-    const loading = document.getElementById("loading-screen");
-    const status = loading.querySelector('[role="status"]');
 
-    // 오류나 지연이 있을 때만 다시 시도 버튼을 보여줍니다.
-    const retryButton = document.createElement("button");
-    retryButton.type = "button";
-    retryButton.textContent = "다시 시도";
-    retryButton.hidden = true;
-    retryButton.addEventListener("click", () => window.location.reload());
-    loading.appendChild(retryButton);
+  <!-- 해외 금액 환산 -->
+  <script>
+    (() => {
+      const exchange = document.getElementById("exchange-form");
+      const group = exchange.querySelector("fieldset");
+      const currency = document.getElementById("currency");
+      const foreign = document.getElementById("foreign-amount");
+      const apply = document.getElementById("apply-rate");
+      const info = document.getElementById("rate-info");
+      const ledger = document.getElementById("transaction-form");
+      const amount = document.getElementById("amount");
+      const format = new Intl.NumberFormat("ko-KR", {
+        maximumSignificantDigits: 15
+      });
 
-    function showStartupProblem(message) {
-      if (loading.hidden) return;
+      let pending = null;
 
-      status.textContent = message;
-      retryButton.hidden = false;
+      function cancelRequest() {
+        pending?.abort();
+        pending = null;
+        apply.disabled = false;
+        apply.textContent = "환율 적용";
+      }
+
+      function clearRate() {
+        cancelRequest();
+        info.textContent = "";
+        delete info.dataset.applied;
+      }
+
+      currency.addEventListener("change", clearRate);
+      foreign.addEventListener("input", clearRate);
+      amount.addEventListener("input", clearRate);
+      ledger.addEventListener("submit", cancelRequest);
+
+      ledger.addEventListener("reset", () => {
+        clearRate();
+        exchange.reset();
+      });
+
+      new MutationObserver(() => {
+        group.disabled = ledger.inert;
+        if (ledger.inert) cancelRequest();
+
+        if (!amount.value && info.dataset.applied === "true") {
+          clearRate();
+          foreign.value = "";
+        }
+      }).observe(ledger, {
+        attributes: true,
+        attributeFilter: ["inert"]
+      });
+
+      exchange.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (ledger.inert || pending) return;
+
+        const value = foreign.valueAsNumber;
+        if (foreign.validity.badInput || !Number.isFinite(value) || value <= 0) {
+          window.alert(
+            !foreign.value && !foreign.validity.badInput
+              ? "해외 금액을 입력해주세요"
+              : "해외 금액은 0보다 큰 숫자로 입력해주세요."
+          );
+          foreign.focus();
+          return;
+        }
+
+        const base = currency.value;
+        const request = new AbortController();
+        pending = request;
+        apply.disabled = true;
+        apply.textContent = "⏳ 환율을 가져오는 중...";
+        info.textContent = "";
+        delete info.dataset.applied;
+
+        try {
+          const response = await fetch(
+            `https://api.frankfurter.dev/v1/latest?base=${base}&symbols=KRW`,
+            { signal: request.signal }
+          );
+          if (!response.ok) throw new Error("환율 조회 실패");
+
+          const data = await response.json();
+          if (pending !== request || ledger.inert) return;
+
+          const rate = data.rates?.KRW;
+          if (!Number.isFinite(rate) || rate <= 0) {
+            throw new Error("환율 오류");
+          }
+
+          const won = Math.round(value * rate);
+          if (!Number.isSafeInteger(won) || won < 1) {
+            window.alert("원화로 반올림한 금액을 확인해주세요. 1원 이상이어야 해요.");
+            return;
+          }
+
+          amount.value = String(won);
+          info.dataset.applied = "true";
+          info.textContent = `1 ${base} = ${format.format(rate)}원`;
+        } catch (error) {
+          if (pending === request) {
+            info.textContent = "⚠️ 환율을 가져오지 못했어요. 금액을 직접 입력해주세요";
+          }
+        } finally {
+          if (pending === request) cancelRequest();
+        }
+      });
+    })();
+  </script>
+
+  <!-- 선택한 달의 지출 차트 -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const list = document.getElementById("transaction-list");
+      const canvas = document.getElementById("expense-chart");
+      const plot = document.getElementById("expense-plot");
+      const note = document.getElementById("expense-chart-note");
+
+      const colors = new Map([
+        ["식비", "#F28C28"],
+        ["교통", "#397BD1"],
+        ["쇼핑", "#8B5CF6"],
+        ["생활", "#29965A"],
+        ["기타", "#80858C"]
+      ]);
+
+      const won = new Intl.NumberFormat("ko-KR");
+      const percent = new Intl.NumberFormat("ko-KR", {
+        style: "percent",
+        maximumFractionDigits: 1
+      });
+
+      let chart;
+
+      function updateExpenseChart() {
+        const totals = new Map();
+
+        // 표에는 선택한 달의 내역만 있으므로 차트도 같은 기간을 사용합니다.
+        for (const row of list.rows) {
+          if (!row.classList.contains("expense")) continue;
+
+          const category = row.cells[2].textContent;
+          const amount = Number(row.dataset.amount);
+          totals.set(category, (totals.get(category) || 0) + amount);
+        }
+
+        const labels = Array.from(totals.keys()).sort(
+          (a, b) => a.localeCompare(b, "ko")
+        );
+        const values = labels.map(label => totals.get(label));
+        const hasExpenses = labels.length > 0;
+
+        plot.hidden = !hasExpenses || !window.Chart;
+        note.hidden = !plot.hidden;
+        note.textContent = hasExpenses
+          ? "차트를 불러오지 못했어요."
+          : "이 기간의 지출이 없어요.";
+
+        canvas.setAttribute(
+          "aria-label",
+          labels.map((label, i) => label + " " + won.format(values[i]) + "원")
+            .join(", ") || "카테고리별 지출"
+        );
+
+        if (!window.Chart || (!chart && !hasExpenses)) return;
+
+        const backgroundColor = labels.map(label => {
+          const name = label.trim().replace(/^[^가-힣]+/u, "");
+          return colors.get(name) ?? colors.get("기타");
+        });
+
+        if (chart) {
+          chart.data.labels = labels;
+          chart.data.datasets[0].data = values;
+          chart.data.datasets[0].backgroundColor = backgroundColor;
+          chart.update();
+          return;
+        }
+
+        chart = new Chart(canvas, {
+          type: "doughnut",
+          data: {
+            labels,
+            datasets: [{
+              label: "지출 합계",
+              data: values,
+              backgroundColor
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: {
+                callbacks: {
+                  title: () => "",
+                  label: item => {
+                    const total = item.dataset.data.reduce(
+                      (sum, amount) => sum + amount, 0
+                    );
+                    const share = total > 0 ? item.parsed / total : 0;
+                    return `${won.format(item.parsed)}원 (${percent.format(share)})`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      new MutationObserver(updateExpenseChart).observe(list, { childList: true });
+      updateExpenseChart();
+    });
+  </script>
+
+  <!-- 시작 오류와 로그인 확인 지연 안내 -->
+  <script>
+    (() => {
+      const loading = document.getElementById("loading-screen");
+      const status = loading.querySelector('[role="status"]');
+
+      const retryButton = document.createElement("button");
+      retryButton.type = "button";
+      retryButton.textContent = "다시 시도";
+      retryButton.hidden = true;
+      retryButton.addEventListener("click", () => window.location.reload());
+      loading.appendChild(retryButton);
+
+      function showStartupProblem(message) {
+        if (loading.hidden) return;
+        status.textContent = message;
+        retryButton.hidden = false;
+      }
+
+      window.addEventListener("error", (event) => {
+        if (event.target instanceof HTMLScriptElement) {
+          const name = event.target.src.includes("supabase-js")
+            ? "Supabase CDN"
+            : event.target.src.includes("chart.umd.js") ? "Chart.js CDN" : "script.js";
+          showStartupProblem(`${name} 파일을 불러오지 못했어요.`);
+          return;
+        }
+
+        if (event.message) {
+          const file = event.filename?.split("/").pop() || "스크립트";
+          const line = event.lineno ? ` ${event.lineno}번째 줄` : "";
+          showStartupProblem(`${file}${line} 오류 — ${event.message}`);
+        }
+      }, true);
+
+      window.setTimeout(() => {
+        if (!loading.hidden && retryButton.hidden) {
+          showStartupProblem(
+            "로그인 확인이 지연되고 있어요. 인터넷 연결을 확인한 뒤 다시 시도해주세요."
+          );
+        }
+      }, 15000);
+    })();
+  </script>
+  
+  <form id="contactForm">
+    <input name="name" placeholder="이름" required>
+    <input name="email" type="email" placeholder="이메일" required>
+    <textarea name="message" placeholder="문의 내용" required></textarea>
+    <button type="submit">보내기</button>
+  </form>
+
+  <script>
+  const WEBHOOK_URL = "https://dy111.app.n8n.cloud/webhook-test/contact";
+
+  document.getElementById("contactForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    try {
+      const res = await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("상태 코드 " + res.status);
+      alert("전송 완료!");
+      e.target.reset();
+    } catch (err) {
+      alert("전송 실패: " + err.message);
     }
-
-    // 파일을 불러오지 못했거나 자바스크립트 실행 중 오류가 나면 안내합니다.
-			window.addEventListener("error", (event) => {
-			  if (event.target instanceof HTMLScriptElement) {
-				const name = event.target.src.includes("supabase-js")
-				  ? "Supabase CDN"
-				  : "script.js";
-
-				showStartupProblem(`${name} 파일을 불러오지 못했어요.`);
-				return;
-			  }
-
-			  if (event.message) {
-				const file = event.filename?.split("/").pop() || "스크립트";
-				const line = event.lineno ? ` ${event.lineno}번째 줄` : "";
-
-				showStartupProblem(`${file}${line} 오류 — ${event.message}`);
-			  }
-			}, true);
-
-			// 이미 구체적인 오류가 표시됐다면 그 문구를 유지합니다.
-			window.setTimeout(() => {
-			  if (!loading.hidden && retryButton.hidden) {
-				showStartupProblem(
-				  "로그인 확인이 지연되고 있어요. 인터넷 연결을 확인한 뒤 다시 시도해주세요."
-				);
-			  }
-			}, 15000);
-		  })();
-		</script>
-	</body>
+  });
+  </script>
+</body>
 </html>
